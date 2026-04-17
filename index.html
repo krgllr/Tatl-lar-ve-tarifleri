@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tatlı Tarifleri</title>
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Arial, sans-serif;
+      background:#fff8f3;
+      color:#4b2e2e;
+    }
+    header{
+      text-align:center;
+      padding:24px 16px;
+      background:#8b4513;
+      color:#fff;
+      user-select:none;
+      cursor:pointer;
+    }
+    header h1{
+      margin:0;
+      font-size:38px;
+    }
+    header p{
+      margin:8px 0 0;
+      font-size:16px;
+    }
+    .topbar{
+      padding:14px;
+      text-align:center;
+      background:#f5e3d6;
+    }
+    input{
+      width:min(520px, 92%);
+      padding:12px;
+      border-radius:12px;
+      border:2px solid #d2a679;
+      font-size:16px;
+    }
+    .filters{
+      text-align:center;
+      padding:10px;
+    }
+    button{
+      margin:5px;
+      padding:10px 14px;
+      border:none;
+      border-radius:10px;
+      cursor:pointer;
+      background:#8b4513;
+      color:white;
+      font-weight:700;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+      gap:16px;
+      padding:16px;
+    }
+    .card{
+      background:white;
+      border-radius:16px;
+      overflow:hidden;
+      box-shadow:0 6px 18px rgba(0,0,0,.14);
+    }
+    .card img{
+      width:100%;
+      height:170px;
+      object-fit:cover;
+      display:block;
+      cursor:pointer;
+    }
+    .card-title{
+      text-align:center;
+      padding:10px 10px 6px;
+      font-weight:bold;
+      color:#6b3e26;
+      min-height:48px;
+    }
+    .card-actions{
+      text-align:center;
+      padding:0 10px 12px;
+    }
+    .rating-text{
+      font-size:14px;
+      color:#555;
+      margin-top:6px;
+    }
+    .modal{
+      display:none;
+      position:fixed;
+      inset:0;
+      background:rgba(0,0,0,.6);
+      justify-content:center;
+      align-items:center;
+      padding:20px;
+      z-index:999;
+    }
+    .modal-content{
+      background:white;
+      padding:22px;
+      border-radius:16px;
+      max-width:700px;
+      width:100%;
+      max-height:90vh;
+      overflow:auto;
+      position:relative;
+    }
+    .close{
+      position:absolute;
+      right:14px;
+      top:10px;
+      font-size:28px;
+      cursor:pointer;
+      font-weight:bold;
+      color:#8b4513;
+    }
+    .star{
+      font-size:24px;
+      cursor:pointer;
+      color:#ccc;
+    }
+    .star.active{
+      color:gold;
+    }
+    .admin-box{
+      background:#fff;
+      border-radius:14px;
+      padding:16px;
+      margin:14px 0;
+      box-shadow:0 4px 12px rgba(0,0,0,.08);
+    }
+    .admin-row{
+      padding:10px 0;
+      border-bottom:1px solid #eee;
+    }
+    .admin-row:last-child{
+      border-bottom:none;
+    }
+    .small{
+      font-size:14px;
+      color:#666;
+    }
+  </style>
+</head>
+<body>
+
+  <header onclick="adminClick()">
+    <h1>Tatlı Tarifleri</h1>
+    <p>Fotoğrafa tıkla, tarifini gör</p>
+  </header>
+
+  <div class="topbar">
+    <input id="search" placeholder="Tatlı ara..." onkeyup="handleSearch()">
+  </div>
+
+  <div class="filters">
+    <button onclick="setCategory('all')">Hepsi</button>
+    <button onclick="setCategory('sutlu')">Sütlü</button>
+    <button onclick="setCategory('serbetli')">Şerbetli</button>
+    <button onclick="setCategory('cikolatali')">Çikolatalı</button>
+    <button onclick="setCategory('hamur')">Hamur işi</button>
+    <button onclick="toggleFavoritesView()">Favoriler ❤️</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="modal" id="recipeModal">
+    <div class="modal-content">
+      <span class="close" onclick="closeRecipe()">&times;</span>
+      <div id="recipeContent"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="adminModal">
+    <div class="modal-content">
+      <span class="close" onclick="closeAdmin()">&times;</span>
+      <div id="adminContent"></div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PASSWORD = "Tatlı789";
+
+    const sweets = [
+      {name:"Brownie",cat:"cikolatali"},
+      {name:"Cheesecake",cat:"sutlu"},
+      {name:"Krem Karamel",cat:"sutlu"},
+      {name:"Magnolya",cat:"sutlu"},
+      {name:"Mozaik Pasta",cat:"cikolatali"},
+      {name:"İrmik Helvası",cat:"serbetli"},
+      {name:"Baklava",cat:"serbetli"},
+      {name:"Tulumba",cat:"serbetli"},
+      {name:"Supangle",cat:"cikolatali"},
+      {name:"Profiterol",cat:"cikolatali"},
+      {name:"Şöbiyet",cat:"serbetli"},
+      {name:"Süt Helvası",cat:"sutlu"},
+      {name:"Sütlaç",cat:"sutlu"},
+      {name:"Lokma",cat:"serbetli"},
+      {name:"Çilekli Waffle",cat:"hamur"},
+      {name:"Cinamon Roll",cat:"hamur"},
+      {name:"Trileçe",cat:"sutlu"},
+      {name:"Tiramisu",cat:"sutlu"},
+      {name:"Kazandibi",cat:"sutlu"},
+      {name:"Kemal Paşa",cat:"serbetli"},
+      {name:"Soğuk Baklava",cat:"serbetli"},
+      {name:"Şekerpare",cat:"serbetli"},
+      {name:"Kadayıf",cat:"serbetli"},
+      {name:"Muhallebi",cat:"sutlu"},
+      {name:"Künefe",cat:"serbetli"},
+      {name:"Sütlü Nuriye",cat:"serbetli"}
+    ];
+
+    const recipes = {
+      "Brownie":"Çikolata ve tereyağını erit. Yumurta ve şekeri çırp. Un ve kakaoyu ekle. Kalıba döküp pişir.",
+      "Cheesecake":"Bisküvi tabanı hazırla. Labneli harcı ekle. Fırında kontrollü pişirip soğut.",
+      "Krem Karamel":"Karamel yap. Sütlü yumurtalı karışımı kalıplara dök. Benmari usulü pişir.",
+      "Magnolya":"Muhallebi pişir. Bisküvi ve meyve ile kuplara kat kat diz.",
+      "Mozaik Pasta":"Kakaolu sos ile bisküvileri karıştır. Şekil verip dondur.",
+      "İrmik Helvası":"İrmiği tereyağında kavur. Şekerli süt ekleyip dinlendir.",
+      "Baklava":"Yufkaları yağlayıp ceviz ekle. Fırınla, ardından şerbet dök.",
+      "Tulumba":"Hamuru pişir, sıkma torbasıyla yağa sıkıp kızart. Şerbete at.",
+      "Supangle":"Çikolatalı yoğun muhallebi pişir. Kaselere paylaştırıp soğut.",
+      "Profiterol":"Hamur topları pişir. İçine krema doldur. Üstüne çikolata sos dök.",
+      "Şöbiyet":"Baklavalık yufka, kaymak ve fıstıkla sar. Pişirip şerbetle.",
+      "Süt Helvası":"Unu tereyağında kavur. Süt ve şekerle karıştırıp fırınla.",
+      "Sütlaç":"Pirinç ve sütü pişir. Şeker ekle. Kaselere alıp soğut ya da fırınla.",
+      "Lokma":"Mayalı hamuru kızgın yağa dökerek kızart. Şerbete bulayıp servis et.",
+      "Çilekli Waffle":"Waffle hamurunu pişir. Çikolata, çilek ve muzla süsle.",
+      "Cinamon Roll":"Mayalı hamuru aç. Tarçınlı şeker serpip sar. Dilimleyip pişir.",
+      "Trileçe":"Keki pişir. Üç süt karışımıyla ıslat. Üstüne karamel ekle.",
+      "Tiramisu":"Kedi dili ya da kek kullan. Kahveyle ıslat. Labneli krema ile kat kat diz.",
+      "Kazandibi":"Sütlü muhallebi yap. Tencere tabanını yakarak o meşhur yüzeyi oluştur.",
+      "Kemal Paşa":"Tatlıyı şerbetle kaynat. Kaymakla servis et.",
+      "Soğuk Baklava":"Baklavayı pişir. Sütlü hafif şerbet dök. Kakao ile tamamla.",
+      "Şekerpare":"Hamuru yoğur, şekil ver, pişir. Fırından çıkınca şerbet dök.",
+      "Kadayıf":"Kadayıfı tereyağıyla çıtırlaştır. İçine ceviz koy. Şerbetle tamamla.",
+      "Muhallebi":"Süt, şeker ve nişastayla klasik muhallebi pişir.",
+      "Künefe":"Tel kadayıf, peynir ve tereyağıyla hazırla. Pişirip şerbet dök.",
+      "Sütlü Nuriye":"Baklavaya benzer ama daha hafif sütlü şerbet kullanılır."
+    };
+
+    let currentCategory = "all";
+    let showOnlyFavorites = false;
+    let searchTimer = null;
+
+    function getFavorites(){
+      return JSON.parse(localStorage.getItem("tatli_fav") || "[]");
+    }
+    function setFavorites(arr){
+      localStorage.setItem("tatli_fav", JSON.stringify(arr));
+    }
+
+    function getRatings(){
+      return JSON.parse(localStorage.getItem("tatli_rate") || "{}");
+    }
+    function setRatings(obj){
+      localStorage.setItem("tatli_rate", JSON.stringify(obj));
+    }
+
+    function getSearchStats(){
+      return JSON.parse(localStorage.getItem("tatli_search_stats") || "{}");
+    }
+    function setSearchStats(obj){
+      localStorage.setItem("tatli_search_stats", JSON.stringify(obj));
+    }
+
+    function getVisitCount(){
+      return parseInt(localStorage.getItem("tatli_visit_count") || "0", 10);
+    }
+    function setVisitCount(n){
+      localStorage.setItem("tatli_visit_count", String(n));
+    }
+
+    function registerVisit(){
+      if(!sessionStorage.getItem("tatli_visit_session")){
+        setVisitCount(getVisitCount() + 1);
+        sessionStorage.setItem("tatli_visit_session", "1");
+      }
+    }
+
+    function setCategory(cat){
+      currentCategory = cat;
+      renderCards();
+    }
+
+    function toggleFavoritesView(){
+      showOnlyFavorites = !showOnlyFavorites;
+      renderCards();
+    }
+
+    function toggleFavorite(name){
+      let favs = getFavorites();
+      if(favs.includes(name)){
+        favs = favs.filter(x => x !== name);
+      } else {
+        favs.push(name);
+      }
+      setFavorites(favs);
+      renderCards();
+    }
+
+    function setRating(name, value){
+      const ratings = getRatings();
+      ratings[name] = value;
+      setRatings(ratings);
+      openRecipe(name);
+      renderCards();
+    }
+
+    function renderStars(name){
+      const current = getRatings()[name] || 0;
+      let html = `<div style="margin-top:10px;">`;
+      for(let i = 1; i <= 5; i++){
+        html += `<span class="star ${i <= current ? 'active' : ''}" onclick="setRating('${escapeJs(name)}', ${i})">★</span>`;
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    function openRecipe(name){
+      const rating = getRatings()[name] || 0;
+      const isFav = getFavorites().includes(name);
+
+      document.getElementById("recipeContent").innerHTML = `
+        <h2>${escapeHtml(name)}</h2>
+        <p><b>Tarif:</b><br>${escapeHtml(recipes[name] || "Tarif yakında eklenecek.")}</p>
+        <p><b>Favori:</b> ${isFav ? "Evet ❤️" : "Hayır"}</p>
+        <p><b>Puan:</b> ${rating}/5</p>
+        ${renderStars(name)}
+      `;
+      document.getElementById("recipeModal").style.display = "flex";
+    }
+
+    function closeRecipe(){
+      document.getElementById("recipeModal").style.display = "none";
+    }
+
+    function handleSearch(){
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        const q = document.getElementById("search").value.trim().toLowerCase();
+        if(q){
+          const stats = getSearchStats();
+          stats[q] = (stats[q] || 0) + 1;
+          setSearchStats(stats);
+        }
+        renderCards();
+      }, 400);
+    }
+
+    function renderCards(){
+      const q = document.getElementById("search").value.toLowerCase();
+      const favs = getFavorites();
+      const ratings = getRatings();
+
+      let list = sweets.filter(x => x.name.toLowerCase().includes(q));
+
+      if(currentCategory !== "all"){
+        list = list.filter(x => x.cat === currentCategory);
+      }
+
+      if(showOnlyFavorites){
+        list = list.filter(x => favs.includes(x.name));
+      }
+
+      document.getElementById("grid").innerHTML = list.map(x => `
+        <div class="card">
+          <img src="https://source.unsplash.com/600x400/?dessert,${encodeURIComponent(x.name)}" alt="${escapeHtml(x.name)}" onclick="openRecipe('${escapeJs(x.name)}')">
+          <div class="card-title">${escapeHtml(x.name)}</div>
+          <div class="card-actions">
+            <button onclick="toggleFavorite('${escapeJs(x.name)}')">
+              ${favs.includes(x.name) ? "❌ Favoriden Çıkar" : "❤️ Favori"}
+            </button>
+            <div class="rating-text">⭐ ${ratings[x.name] || 0}/5</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function getTopSearches(limit = 10){
+      return Object.entries(getSearchStats())
+        .sort((a,b) => b[1] - a[1])
+        .slice(0, limit);
+    }
+
+    function getTopRated(limit = 10){
+      const ratings = getRatings();
+      return sweets
+        .map(s => ({ name:s.name, rating: ratings[s.name] || 0 }))
+        .filter(x => x.rating > 0)
+        .sort((a,b) => b.rating - a.rating || a.name.localeCompare(b.name, "tr"))
+        .slice(0, limit);
+    }
+
+    let clickCount = 0;
+    let clickTimer;
+
+    function adminClick(){
+      clickCount++;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => clickCount = 0, 1000);
+
+      if(clickCount >= 5){
+        clickCount = 0;
+        openAdmin();
+      }
+    }
+
+    function openAdmin(){
+      const pass = prompt("Admin şifresi:");
+      if(pass === ADMIN_PASSWORD){
+        realAdmin();
+      } else {
+        fakeAdmin();
+      }
+    }
+
+    function realAdmin(){
+      const visits = getVisitCount();
+      const topSearches = getTopSearches();
+      const topRated = getTopRated();
+
+      document.getElementById("adminContent").innerHTML = `
+        <h2>👑 Gerçek Admin Paneli</h2>
+
+        <div class="admin-box">
+          <div class="admin-row"><b>Toplam giriş:</b> ${visits}</div>
+        </div>
+
+        <div class="admin-box">
+          <h3>🔥 En Çok Aranan Tatlılar</h3>
+          ${
+            topSearches.length
+            ? topSearches.map((x,i)=>`<div class="admin-row">${i+1}. ${escapeHtml(x[0])} — ${x[1]} arama</div>`).join("")
+            : `<div class="admin-row">Henüz arama yok.</div>`
+          }
+        </div>
+
+        <div class="admin-box">
+          <h3>⭐ En Çok Puan Alan Tatlılar</h3>
+          ${
+            topRated.length
+            ? topRated.map((x,i)=>`<div class="admin-row">${i+1}. ${escapeHtml(x.name)} — ${x.rating}/5</div>`).join("")
+            : `<div class="admin-row">Henüz puan yok.</div>`
+          }
+        </div>
+      `;
+      document.getElementById("adminModal").style.display = "flex";
+    }
+
+    function fakeAdmin(){
+      document.getElementById("adminContent").innerHTML = `
+        <h2>⚠️ Admin Panel</h2>
+        <div class="admin-box">
+          <div class="admin-row">Sistem kontrol ediliyor...</div>
+          <div class="admin-row">Yetkiler doğrulanıyor...</div>
+          <div class="admin-row">Veriler yükleniyor...</div>
+          <div class="admin-row">❌ Yetkiniz yok!</div>
+        </div>
+      `;
+      document.getElementById("adminModal").style.display = "flex";
+    }
+
+    function closeAdmin(){
+      document.getElementById("adminModal").style.display = "none";
+    }
+
+    function escapeHtml(text){
+      return String(text)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#39;");
+    }
+
+    function escapeJs(text){
+      return String(text)
+        .replaceAll("\\","\\\\")
+        .replaceAll("'","\\'");
+    }
+
+    window.onclick = function(e){
+      const recipeModal = document.getElementById("recipeModal");
+      const adminModal = document.getElementById("adminModal");
+      if(e.target === recipeModal) closeRecipe();
+      if(e.target === adminModal) closeAdmin();
+    };
+
+    registerVisit();
+    renderCards();
+  </script>
+</body>
+</html>
